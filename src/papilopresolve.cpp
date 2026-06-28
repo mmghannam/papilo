@@ -48,6 +48,7 @@ struct AllocatorTraits<T>
 #include "papilo/core/ProblemBuilder.hpp"
 #include "papilo/core/VariableDomains.hpp"
 #include "papilo/core/postsolve/Postsolve.hpp"
+#include "papilo/core/postsolve/ReductionType.hpp"
 #include "papilo/misc/MultiPrecision.hpp"
 #include "papilo/Config.hpp"
 #ifdef PAPILO_TBB
@@ -531,4 +532,43 @@ papilo_presolver_postsolve( PAPILO_PRESOLVER* presolver, const double* redsol,
       origsol[i] = primal[i];
 
    return PAPILO_POSTSOLVE_STATUS_OK;
+}
+
+void
+papilo_presolver_transform_solution( PAPILO_PRESOLVER* presolver,
+                                     const double* origsol, double* redsol )
+{
+   const PostsolveStorage<double>& ps = presolver->presolveResult.postsolve;
+   int norig = presolver->norigcols;
+
+   // Work in the original variable space. Replaying the presolve reductions in
+   // forward order, the only reduction that turns a surviving (reduced)
+   // variable into a function of several original variables is the merging of
+   // parallel columns: columns col1 and col2 with col1 = scale * col2 are
+   // merged into a single column (taking over col2's place) whose value is
+   // col2 + scale * col1. Every other reduction either removes a column (the
+   // survivors keep their values) or does not change a column's value.
+   Vec<double> val( origsol, origsol + norig );
+
+   const Vec<ReductionType>& types = ps.types;
+   const Vec<int>& start = ps.start;
+   const Vec<int>& indices = ps.indices;
+   const Vec<double>& values = ps.values;
+
+   for( std::size_t i = 0; i < types.size(); ++i )
+   {
+      if( types[i] == ReductionType::kParallelCol )
+      {
+         int first = start[i];
+         int col1 = indices[first];     // original index of col1
+         int col2 = indices[first + 2]; // original index of col2
+         double scale = values[first + 4];
+         val[col2] = val[col2] + scale * val[col1];
+      }
+   }
+
+   // gather the surviving variables into the reduced solution
+   const Vec<int>& mapping = ps.origcol_mapping;
+   for( std::size_t j = 0; j < mapping.size(); ++j )
+      redsol[j] = val[mapping[j]];
 }

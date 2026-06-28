@@ -282,6 +282,21 @@ extern "C"
    papilo_presolver_postsolve( PAPILO_PRESOLVER* presolver, const double* redsol,
                                double* origsol );
 
+   /// Map a primal solution of the original problem forward to the reduced
+   /// problem space. origsol must contain
+   /// papilo_presolver_get_num_cols_original values and redsol must have space
+   /// for papilo_presolver_get_reduced_num_cols values. Must be called after
+   /// papilo_presolver_presolve.
+   ///
+   /// The forward map is linear and is computed exactly, including for
+   /// aggregating reductions (parallel-column merges, where a reduced variable
+   /// is a linear combination of original variables). For a feasible solution
+   /// of the original problem this reproduces the corresponding reduced
+   /// solution; in particular transform(postsolve(z)) == z.
+   PAPILOPRESOLVE_EXPORT void
+   papilo_presolver_transform_solution( PAPILO_PRESOLVER* presolver,
+                                        const double* origsol, double* redsol );
+
 #ifdef __cplusplus
 }
 #endif
