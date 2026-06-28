@@ -199,3 +199,13 @@ if(PAPILO_HAVE_SCIP AND PAPILO_HAVE_SOPLEX)
    endif()
    generate_export_header(papilolib)
 endif()
+
+# A presolve-only C interface that depends only on the header-only PaPILO core
+# (no SCIP / SoPlex). It exposes problem building, presolving, reduced-problem
+# extraction and postsolving.
+add_library(papilopresolve SHARED ${CMAKE_CURRENT_LIST_DIR}/../src/papilopresolve.cpp)
+set_target_properties(papilopresolve PROPERTIES OUTPUT_NAME papilopresolve LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
+target_include_directories(papilopresolve INTERFACE
+   $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>)
+target_link_libraries(papilopresolve papilo)
+generate_export_header(papilopresolve)
